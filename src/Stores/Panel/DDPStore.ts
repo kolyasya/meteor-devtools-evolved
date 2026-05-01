@@ -105,6 +105,8 @@ export class DDPStore extends Searchable<DDPLog> {
           id: c.id,
           name: c.name ?? '',
           params: c.params ?? [],
+          // Derived subs that are unsubscribed are deleted from the map
+          // (nosub/unsub below), so every entry that survives is active.
           inactive: false,
           ready: readyIds.has(c.id),
         })

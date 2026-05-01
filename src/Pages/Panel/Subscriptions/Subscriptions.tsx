@@ -38,10 +38,6 @@ const Wrapper = styled.div`
 
 export const Subscriptions: FunctionComponent<Props> = observer(
   ({ isVisible }) => {
-    useEffect(() => {
-      if (isVisible) syncSubscriptions()
-    }, [isVisible])
-
     const panelStore = usePanelStore()
 
     // Prefer subscriptions derived from DDP traffic — works with SubsManager
@@ -51,14 +47,26 @@ export const Subscriptions: FunctionComponent<Props> = observer(
     const storeFallback = panelStore.subscriptionStore.subsWithMeta
     const search = panelStore.subscriptionStore.search
 
-    const rawList =
-      ddpDerived.length > 0
-        ? ddpDerived.filter(
-            sub =>
-              !search ||
-              JSON.stringify(sub).toLowerCase().includes(search.toLowerCase()),
-          )
-        : storeFallback
+    // hasDerivedSubs drives two things: which list to display, and whether to
+    // call syncSubscriptions at all.  The derived path is a live @computed so
+    // it never needs an explicit sync; only the eval fallback does.
+    const hasDerivedSubs = ddpDerived.length > 0
+
+    // Sync the eval-based fallback when the tab becomes visible OR when the
+    // DDP log is cleared (hasDerivedSubs flips false) while the tab is open.
+    // Skipped entirely when the derived list is non-empty.
+    useEffect(() => {
+      if (isVisible && !hasDerivedSubs) syncSubscriptions()
+    }, [isVisible, hasDerivedSubs])
+
+    const rawList = hasDerivedSubs
+      ? ddpDerived.filter(
+          sub =>
+            !search ||
+            JSON.stringify(sub).toLowerCase().includes(search.toLowerCase()),
+        )
+      : // storeFallback is already filtered by search via Searchable.filtered.
+        storeFallback
 
     const subscriptions = sortBy(
       rawList,
