@@ -21,6 +21,9 @@ export const sendMessage = (eventType: EventType, data: object) => {
       eventType,
       data,
       source: 'meteor-devtools-evolved',
+      frameUrl: location.href,
+      frameHost: location.host,
+      isTopFrame: !isFrame,
     } as Message<object>,
     '*',
   )
