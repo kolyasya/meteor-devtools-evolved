@@ -9,6 +9,7 @@ const isFrame = (function () {
   try {
     return globalThis.self !== window.top
   } catch {
+    // Cross-origin top means we are definitely in a frame.
     return true
   }
 })()
@@ -124,14 +125,6 @@ export const Registry: IRegistry = {
 
 export function injectAll() {
   if (!globalThis.__meteor_devtools_evolved) {
-    if (isFrame) return false
-
-    warning(
-      isFrame
-        ? `Initializing from iframe "${location.href}"...`
-        : 'Initializing on the main page...',
-    )
-
     let attempts = 100
     let interval = null
 
@@ -140,6 +133,12 @@ export function injectAll() {
 
       if (typeof Meteor === 'object' && !globalThis.__meteor_devtools_evolved) {
         globalThis.__meteor_devtools_evolved = true
+
+        warning(
+          isFrame
+            ? `Initializing from iframe "${location.href}"...`
+            : 'Initializing on the main page...',
+        )
 
         DDPInjector()
         MinimongoInjector()
