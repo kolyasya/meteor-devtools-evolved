@@ -1,11 +1,10 @@
 import { usePanelStore } from '@/Stores/PanelStore'
 import { Hideable } from '@/Utils/Hideable'
 import { observer } from 'mobx-react-lite'
-import React, { FormEvent, FunctionComponent } from 'react'
+import React, { FormEvent, FunctionComponent, useEffect } from 'react'
 import { HTMLTable, Tag } from '@blueprintjs/core'
 import styled from 'styled-components'
 import { sortBy } from 'lodash'
-import { useInterval } from '@/Utils/Hooks/useInterval'
 import { syncSubscriptions } from '@/Bridge'
 import { StatusBar } from '@/Components/StatusBar'
 import { Field } from '@/Components/Field'
@@ -39,13 +38,39 @@ const Wrapper = styled.div`
 
 export const Subscriptions: FunctionComponent<Props> = observer(
   ({ isVisible }) => {
-    useInterval(() => isVisible && syncSubscriptions(), 5000)
-
     const panelStore = usePanelStore()
 
+    // Prefer subscriptions derived from DDP traffic — works with SubsManager
+    // and any other mechanism.  Fall back to the eval-based store if DDP has
+    // no sub records yet (e.g. panel opened after page load with empty cache).
+    const ddpDerived = panelStore.ddpStore.derivedSubscriptions
+    const storeFallback = panelStore.subscriptionStore.subsWithMeta
+    const search = panelStore.subscriptionStore.search
+
+    // hasDerivedSubs drives two things: which list to display, and whether to
+    // call syncSubscriptions at all.  The derived path is a live @computed so
+    // it never needs an explicit sync; only the eval fallback does.
+    const hasDerivedSubs = ddpDerived.length > 0
+
+    // Sync the eval-based fallback when the tab becomes visible OR when the
+    // DDP log is cleared (hasDerivedSubs flips false) while the tab is open.
+    // Skipped entirely when the derived list is non-empty.
+    useEffect(() => {
+      if (isVisible && !hasDerivedSubs) syncSubscriptions()
+    }, [isVisible, hasDerivedSubs])
+
+    const rawList = hasDerivedSubs
+      ? ddpDerived.filter(
+          sub =>
+            !search ||
+            JSON.stringify(sub).toLowerCase().includes(search.toLowerCase()),
+        )
+      : // storeFallback is already filtered by search via Searchable.filtered.
+        storeFallback
+
     const subscriptions = sortBy(
-      panelStore.subscriptionStore.subsWithMeta,
-      'meta.init.timestamp',
+      rawList,
+      sub => panelStore.ddpStore.getSubscriptionInit(sub)?.timestamp ?? 0,
     )
 
     return (

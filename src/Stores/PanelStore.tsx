@@ -20,6 +20,13 @@ export class PanelStoreConstructor {
 
   @observable gitCommitHash?: string | null = null
 
+  /**
+   * The URL of the frame where Meteor was found.  `null` means top frame
+   * (default).  Auto-set to the first non-top-frame message that carries
+   * frame metadata, so iframes hosting Meteor are picked up automatically.
+   */
+  @observable meteorFrameUrl: string | null = null
+
   ddpStore = new DDPStore()
   bookmarkStore = new BookmarkStore()
   minimongoStore = new MinimongoStore()
@@ -69,6 +76,40 @@ export class PanelStoreConstructor {
   @action
   setGitCommitHash(hash: string) {
     this.gitCommitHash = hash
+  }
+
+  @action
+  setMeteorFrameUrl(url: string | null) {
+    this.meteorFrameUrl = url
+  }
+
+  /**
+   * If no Meteor frame has been selected yet and the message originates from a
+   * sub-frame, lock onto that frame's URL automatically (first-frame-wins MVP).
+   */
+  @action
+  autoSelectMeteorFrame(message: Message<any>) {
+    if (
+      this.meteorFrameUrl === null &&
+      message.frameUrl &&
+      message.isTopFrame === false
+    ) {
+      this.meteorFrameUrl = message.frameUrl
+    }
+  }
+
+  /**
+   * Returns true when the message is from the currently targeted Meteor frame.
+   * Must be called after `autoSelectMeteorFrame` has had a chance to run.
+   */
+  isFromMeteorFrame(message: Message<any>): boolean {
+    // Once locked onto a sub-frame: accept only messages from that frame.
+    if (this.meteorFrameUrl !== null) {
+      return message.frameUrl === this.meteorFrameUrl
+    }
+
+    // No sub-frame Meteor seen yet: only accept top-frame messages.
+    return message.isTopFrame !== false
   }
 }
 

@@ -34,6 +34,10 @@ type EventType =
 interface Message<T> {
   eventType: EventType
   data: T
+  frameUrl?: string
+  frameHost?: string
+  isTopFrame?: boolean
+  frameId?: number
 }
 
 interface IMessagePayload<T> extends Message<T> {
@@ -61,6 +65,7 @@ interface DDPLogContent {
   method?: string
   result?: string
   name?: string
+  params?: any[]
   error?: DDPError
   subs?: string[]
 }

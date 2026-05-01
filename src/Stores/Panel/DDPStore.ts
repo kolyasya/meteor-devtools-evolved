@@ -80,6 +80,58 @@ export class DDPStore extends Searchable<DDPLog> {
     )
   }
 
+  /**
+   * Reconstruct the current subscription list purely from observed DDP traffic.
+   * This avoids the eval round-trip to `Meteor.connection._subscriptions` which
+   * SubsManager-based apps may have emptied by the time we query it.
+   *
+   * Rules:
+   *  - A `sub` (outbound) message introduces a subscription.
+   *  - The latest `sub` for a given id wins (in case of reconnect re-sub).
+   *  - A `nosub` (inbound) or a client-sent `unsub` (outbound) removes it.
+   *  - `ready` (inbound) marks specific ids as ready.
+   */
+  @computed
+  get derivedSubscriptions(): IMeteorSubscription[] {
+    const subs = new Map<string, IMeteorSubscription>()
+    const readyIds = new Set<string>()
+
+    for (const log of this.collection) {
+      const c = log.parsedContent
+      if (!c?.msg) continue
+
+      if (c.msg === 'sub' && log.isOutbound && c.id) {
+        subs.set(c.id, {
+          id: c.id,
+          name: c.name ?? '',
+          params: c.params ?? [],
+          // Derived subs that are unsubscribed are deleted from the map
+          // (nosub/unsub below), so every entry that survives is active.
+          inactive: false,
+          ready: readyIds.has(c.id),
+        })
+      }
+
+      if (c.msg === 'ready' && log.isInbound && c.subs) {
+        for (const id of c.subs) {
+          readyIds.add(id)
+          if (subs.has(id)) {
+            subs.set(id, { ...subs.get(id)!, ready: true })
+          }
+        }
+      }
+
+      if (
+        (c.msg === 'nosub' && log.isInbound && c.id) ||
+        (c.msg === 'unsub' && log.isOutbound && c.id)
+      ) {
+        subs.delete(c.id)
+      }
+    }
+
+    return Array.from(subs.values())
+  }
+
   getSubscriptionInit(subscription) {
     return this.subscriptionLogs.find(
       log => log.parsedContent.id === subscription.id,
