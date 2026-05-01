@@ -97,7 +97,7 @@ const contentListener = () => {
 
       // Attach the browser-assigned frameId so the panel can identify which
       // frame each message originated from.
-      const enriched = {
+      const enrichedRequest = {
         ...request,
         frameId: sender?.frameId ?? 0,
       }
@@ -109,13 +109,13 @@ const contentListener = () => {
           entry.shift()
         }
 
-        entry.push(enriched)
+        entry.push(enrichedRequest)
       } else {
-        Cache.set(tabId, [enriched])
+        Cache.set(tabId, [enrichedRequest])
       }
 
       if (connections.has(tabId)) {
-        connections.get(tabId).postMessage(enriched)
+        connections.get(tabId).postMessage(enrichedRequest)
       }
     }, 0)
 
