@@ -31,6 +31,15 @@ export const Bridge = new (class {
   }
 
   handle(message: Message<any>) {
+    // Let non-data event types (console, cache:clear) through unconditionally
+    // so they don't get filtered out.  All Meteor-data events are gated.
+    const ungated: EventType[] = ['console', 'cache:clear']
+
+    if (!ungated.includes(message.eventType)) {
+      PanelStore.autoSelectMeteorFrame(message)
+      if (!PanelStore.isFromMeteorFrame(message)) return
+    }
+
     if (message.eventType in this.handlers) {
       const handler = this.handlers[message.eventType]
 
@@ -45,9 +54,20 @@ export const Bridge = new (class {
     }
 
     if (browser && browser.devtools) {
-      browser.devtools.inspectedWindow.eval(
-        `__meteor_devtools_evolved_receiveMessage(${JSON.stringify(payload)})`,
-      )
+      const frameUrl = PanelStore.meteorFrameUrl ?? undefined
+      const evalOptions = frameUrl ? { frameURL: frameUrl } : undefined
+
+      browser.devtools.inspectedWindow
+        .eval(
+          `__meteor_devtools_evolved_receiveMessage(${JSON.stringify(payload)})`,
+          evalOptions as any,
+        )
+        .catch((exception: any) => {
+          console.warn(
+            `[meteor-devtools] eval error for eventType=${message.eventType}:`,
+            exception,
+          )
+        })
     }
   }
 
