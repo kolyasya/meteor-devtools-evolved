@@ -65,6 +65,7 @@ interface DDPLogContent {
   method?: string
   result?: string
   name?: string
+  params?: any[]
   error?: DDPError
   subs?: string[]
 }
